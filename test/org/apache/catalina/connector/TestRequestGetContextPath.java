@@ -290,6 +290,20 @@ public class TestRequestGetContextPath {
     }
 
 
+    /*
+     * A long run of adjacent slashes must not make the derivation of the context path non-linear.
+     */
+    @Test(timeout = 30000)
+    public void testGetContextPathEncodedManySlashes() {
+        StringBuilder sb = new StringBuilder("/examples");
+        for (int i = 0; i < 20000; i++) {
+            sb.append('/');
+        }
+        sb.append("async/async0");
+        doTestGetContextPathEncoded("/examples", sb.toString(), "/examples");
+    }
+
+
     private static void doTestGetContextPathEncoded(String canonicalContextPath, String requestUri, String expected,
             String encodedSolidusHandling, String encodedReverseSolidusHandling) {
         Connector connector = new Connector();
