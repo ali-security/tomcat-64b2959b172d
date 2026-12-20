@@ -1727,4 +1727,36 @@ public class TestWebdavServlet extends TomcatBaseTest {
         }
     }
 
+    @Test
+    public void testCopySpecialPathSkipped() throws Exception {
+        Tomcat tomcat = getTomcatInstance();
+
+        // Create a temp webapp that can be safely written to
+        File tempWebapp = new File(getTemporaryDirectory(), "webdav-copyspecial" + UUID.randomUUID());
+        File webInf = new File(tempWebapp, "WEB-INF");
+        Assert.assertTrue(webInf.mkdirs());
+        File secret = new File(webInf, "secret.txt");
+        try (FileWriter fw = new FileWriter(secret)) {
+            fw.write("secret");
+        }
+
+        Context ctxt = tomcat.addContext("", tempWebapp.getAbsolutePath());
+        WebdavServlet servlet = new WebdavServlet();
+        Wrapper webdavServlet = Tomcat.addServlet(ctxt, "webdav", servlet);
+        webdavServlet.addInitParameter("readonly", "false");
+        webdavServlet.setLoadOnStartup(1);
+        ctxt.addServletMappingDecoded("/*", "webdav");
+        tomcat.start();
+
+        java.lang.reflect.Method copyResource = WebdavServlet.class.getDeclaredMethod("copyResource",
+                Map.class, String.class, String.class, boolean.class);
+        copyResource.setAccessible(true);
+        Map<String,Integer> errorList = new java.util.HashMap<>();
+        Object result = copyResource.invoke(servlet, errorList, "/WEB-INF", "/leaked-web-inf", Boolean.TRUE);
+
+        Assert.assertEquals(Boolean.TRUE, result);
+        Assert.assertTrue(errorList.isEmpty());
+        Assert.assertFalse(new File(tempWebapp, "leaked-web-inf").exists());
+    }
+
 }
